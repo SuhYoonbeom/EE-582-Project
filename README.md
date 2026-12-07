@@ -11,7 +11,8 @@ An educational Wi-Fi planning prototype by **Matthew Suh** for **EE 582: Wireles
 - Custom walls with editable endpoints and assumed loss in dB.
 - 2.4 GHz or 5 GHz, adjustable transmit power, signal target, and path-loss exponent.
 - Coverage heatmap and strongest-AP links for each client.
-- Client results showing signal in dBm, margin in dB, and coverage status.
+- Client results showing signal, margin, signal-target status, SINR, and illustrative per-client rate.
+- Per-AP channel assignments (1/6/11 at 2.4 GHz; 36/40/44/48 at 5 GHz), fixed 20 MHz bandwidth, adjustable noise floor and efficiency, and an interference toggle.
 - Client signal calculation showing the strongest AP, distance, separate path-loss terms, crossed-wall losses, received power, and margin.
 - Reset to the default office and radio settings, with confirmation and Undo.
 - Browser-local autosave and JSON import/export.
@@ -68,12 +69,30 @@ Here, `n` is the adjustable path-loss exponent. Distances below 1 m use the 1 m 
 
 The model evaluates every AP for each client and selects the highest estimated received power. **Margin = estimated signal - signal target.** A client meets the target when its margin is zero or positive. The heatmap shows the strongest estimated received power at sampled locations.
 
+### Interference and illustrative throughput
+
+Choose a channel for each AP under **Interference & rate scenario**. Compare both APs on channel 1 against AP 1 on channel 1 and AP 2 on channel 6. The RSSI heatmap stays the same, while SINR and scenario rates change. Select a client to inspect interfering AP powers and the calculation.
+
+All other same-channel APs are assumed to transmit simultaneously. Their received powers include distance and wall losses. Powers are summed in linear mW:
+
+```text
+power_mW = 10^(power_dBm / 10)
+SINR_linear = signal_mW / (noise_mW + sum(interfering_AP_mW))
+SINR_dB = 10 * log10(SINR_linear)
+ideal_capacity_Mbps = 20 * log2(1 + SINR_linear)
+scenario_rate_Mbps = ideal_capacity_Mbps * efficiency / clients_on_serving_AP
+```
+
+Defaults: -95 dBm noise floor over 20 MHz, 50% assumed efficiency, interference enabled. Clients associate by strongest received power, and all are assumed active with equal airtime. A client below the signal target still participates. Turning interference off gives a noise-only comparison. Channel assignments are remembered separately for each band. Older saved layouts load with channels 1 and 36 and the default assumptions.
+
+This uses the [Shannon capacity formula (MIT OCW)](https://ocw.mit.edu/courses/6-451-principles-of-digital-communication-ii-spring-2005/586348b4c9923d82157938ca47aef270_chap1_3.pdf), treating interference as noise; efficiency and equal airtime are additional scenario assumptions. Real Wi-Fi also contends for shared channels, as discussed in [Cisco's wireless guide](https://www.cisco.com/c/en/us/products/collateral/wireless/unified-wireless-network-sg.html). This is not a calibrated Wi-Fi throughput predictor.
+
 ### Assumptions and limitations
 
 - Wall losses are editable assumptions, not calibrated material measurements. The same wall loss applies at both frequency bands.
-- Radio settings are shared across APs. Separate per-AP settings and mixed-band deployments are not modeled.
+- Band and transmit power are shared across APs; channels are assigned per AP. Mixed-band deployments are not modeled.
 - Strongest-AP links are design suggestions, not a simulation of Wi-Fi association or roaming.
-- Interference, channel contention, traffic, capacity, throughput, fading, reflections, and antenna patterns are not simulated.
+- Interference and rates use the simplified scenario above. Wi-Fi contention, traffic scheduling, retries, MCS, MIMO, fading, reflections, and antenna patterns are not simulated. Channel options are an illustrative subset, with no adjacent-channel leakage or regulatory validation.
 - Meeting the signal target does not guarantee connectivity or a particular data rate. Validate real designs with site measurements.
 
 ## Course connections
@@ -99,7 +118,7 @@ node model-checks.mjs
 npm.cmd run build
 ```
 
-The model checks exercise signal calculations, wall loss, and strongest-AP selection. The production build writes to `dist/`.
+The model checks exercise signal calculations, wall loss, AP selection, linear interference summation, channel separation, SINR, client sharing, and saved-option validation. The production build writes to `dist/`.
 
 ## Technology and deployment
 
